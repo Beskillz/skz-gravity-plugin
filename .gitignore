@@ -1,0 +1,16 @@
+# lo que se arma no va al repositorio (el armado vive en C:\dev\skzg-build)
+build/
+build-*/
+instalador/out/
+# JUCE y clap-juce-extensions: se bajan aparte (en la PC son los de SKZ COSMOS; en la Mac de GitHub los trae la receta)
+libs/
+# las fotos de cada tanda quedan en la PC
+capturas-*/
+*.bak
+__pycache__/
+.vs/
+.vscode/
+*.user
+CMakeUserPresets.json
+herramientas/instructivo/salida/
+__pycache__/

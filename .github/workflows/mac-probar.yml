@@ -1,0 +1,133 @@
+# Prueba en una Mac de GitHub el instalador YA ARMADO (el .pkg que quedó en la rama «mac-instalador»), sin compilar nada:
+# lo instala como lo instalaría cualquiera, mira que cada cosa caiga en su carpeta, le pasa el validador de Apple al Audio Unit
+# instalado y saca fotos de la app instalada. Así lo que se prueba es exactamente el archivo que se entrega.
+# Se lanza subiendo una etiqueta que empiece con «probar-» (git tag probar-0.4.0 && git push origin probar-0.4.0).
+# No publica nada: el registro y las fotos quedan en la rama «mac-instalador» (prueba-instalado-<versión>.txt, foto-mac-inst-*).
+name: Probar el instalador de Mac
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'probar-*'
+
+permissions:
+  contents: write
+
+jobs:
+  probar:
+    # Siempre en una Mac Intel de GitHub: con «macos-latest» muchas veces no había Mac libre y GitHub cortaba a los 15 minutos sin
+    # haber hecho nada (y mandaba un mail de error).
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traer el instalador ya armado
+        run: |
+          V="$(head -n 1 VERSION | tr -d '\r\n ')"
+          git fetch origin mac-instalador
+          git cat-file blob "FETCH_HEAD:SKZ-GRAVITY-$V-mac.pkg" > /tmp/instalador.pkg
+          {
+            echo "== el instalador que se prueba (la huella tiene que ser la del que se entrega)"
+            ls -l /tmp/instalador.pkg
+            shasum -a 256 /tmp/instalador.pkg
+            sw_vers || true
+            uname -m
+          } 2>&1 | tee /tmp/prueba.txt
+      - name: Instalarlo
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          {
+            echo "== antes de instalar (no tiene que haber nada)"
+            ls -d "/Library/Audio/Plug-Ins/VST3/SKZ GRAVITY.vst3" "/Library/Audio/Plug-Ins/Components/SKZ GRAVITY.component" "/Library/Audio/Plug-Ins/CLAP/SKZ GRAVITY.clap" "/Applications/SKZ GRAVITY.app" 2>&1 || true
+            echo "== instalar"
+            sudo installer -pkg /tmp/instalador.pkg -target / && echo "instalar: PASA" || echo "instalar: NO PASA"
+            echo "== después de instalar (tienen que estar los cuatro, las licencias y los dos instructivos)"
+            n=0
+            for f in "/Library/Audio/Plug-Ins/VST3/SKZ GRAVITY.vst3" "/Library/Audio/Plug-Ins/Components/SKZ GRAVITY.component" "/Library/Audio/Plug-Ins/CLAP/SKZ GRAVITY.clap" "/Applications/SKZ GRAVITY.app" "/Library/Application Support/SKZ GRAVITY/licencias.txt" "/Library/Application Support/SKZ GRAVITY/SKZ-GRAVITY-instructivo.pdf" "/Library/Application Support/SKZ GRAVITY/SKZ-GRAVITY-manual-en.pdf"; do
+              if [ -e "$f" ]; then echo "  está: $f"; n=$((n + 1)); else echo "  FALTA: $f"; fi
+            done
+            [ "$n" = 7 ] && echo "lugares: PASA" || echo "lugares: NO PASA"
+            pkgutil --pkg-info com.beskillz.skzgravity || true
+            echo "== permisos (cualquier usuario tiene que poder leerlos)"
+            ls -ld "/Library/Audio/Plug-Ins/VST3/SKZ GRAVITY.vst3" "/Library/Audio/Plug-Ins/Components/SKZ GRAVITY.component" "/Applications/SKZ GRAVITY.app" "/Applications/SKZ GRAVITY.app/Contents/MacOS/SKZ GRAVITY" || true
+            echo "== firma y arquitecturas de lo instalado"
+            codesign -dv "/Applications/SKZ GRAVITY.app" 2>&1 | grep -E "Identifier|Format|Signature" || true
+            codesign --verify --deep "/Applications/SKZ GRAVITY.app" && echo "firma de la app: entera" || echo "firma de la app: ROTA"
+            codesign --verify --deep "/Library/Audio/Plug-Ins/Components/SKZ GRAVITY.component" && echo "firma del Audio Unit: entera" || echo "firma del Audio Unit: ROTA"
+            lipo -archs "/Applications/SKZ GRAVITY.app/Contents/MacOS/SKZ GRAVITY" || true
+          } 2>&1 | tee -a /tmp/prueba.txt
+      - name: El validador de Apple con el Audio Unit instalado
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 3
+          {
+            echo "== auval con el Audio Unit instalado en /Library"
+            auval -v aufx Skzg Bskz > /tmp/auval.txt 2>&1 && echo "auval instalado: PASA" || echo "auval instalado: NO PASA"
+            grep -E "Manufacturer String|AudioUnit Name|Component Version|AU VALIDATION|FAIL|ERROR" /tmp/auval.txt || true
+          } 2>&1 | tee -a /tmp/prueba.txt
+      # Las Mac de GitHub no tienen placa de video: con SKZ_PLACA_LENTA=1 el mar se dibuja por procesador (lentísimo). Para que
+      # llegue a salir en la foto va chiquito (SKZ_NITIDEZ=0.2) y con mucha espera. Sirve para ver que el dibujo compila y sale
+      # derecho con el OpenGL de Apple, no para medir velocidad.
+      - name: Fotos de la app instalada
+        continue-on-error: true
+        timeout-minutes: 9
+        run: |
+          APP="/Applications/SKZ GRAVITY.app/Contents/MacOS/SKZ GRAVITY"
+          python3 herramientas/prueba/tema_de_prueba.py /tmp/tema.wav
+          mkdir -p /tmp/fotos/datos
+          cat > /tmp/resumen_fotos.py <<'PY'
+          import json, glob
+          for f in sorted(glob.glob('/tmp/fotos/foto-mac-inst-*.json')):
+              try:
+                  d = json.load(open(f, encoding='utf-8'))
+                  m = d.get('msPintar', {})
+                  print(f.split('foto-mac-inst-')[1], '| placa:', m.get('placa'), '| estado:', m.get('placaEstado'), '| ms por cuadro:', m.get('placaMs'),
+                        '| cuadros:', m.get('placaCuadros'), '| nitidez:', m.get('nitidez'), '| letras propias:', m.get('letrasPropias'))
+              except Exception as e:
+                  print(f, 'no se pudo leer:', e)
+          PY
+          foto() {
+            local n="$1" espera="$2"; shift 2
+            env SKZ_GRAVITY_CARPETA=/tmp/fotos/datos SKZ_MUDO=1 SKZ_FIX_CARPETA=/tmp/fotos/datos/fix SKZ_TEMA=/tmp/tema.wav SKZ_TAMANO=1000x560 \
+              SKZ_CAPTURA="/tmp/fotos/foto-mac-inst-$n.png" SKZ_VOLCAR="/tmp/fotos/foto-mac-inst-$n.json" SKZ_ESPERA="$espera" "$@" "$APP" >"/tmp/fotos/$n.log" 2>&1 &
+            local p=$! k=0 tope=$((espera + 100))
+            while kill -0 $p 2>/dev/null && [ $k -lt $tope ]; do sleep 1; k=$((k + 1)); done
+            if kill -0 $p 2>/dev/null; then echo "$n: no se cerró sola"; kill -9 $p || true; fi
+            wait $p && echo "$n: cerró bien en $k s" || echo "$n: salió con código $?"
+            tail -3 "/tmp/fotos/$n.log" || true
+          }
+          {
+            echo "== fotos de la app instalada"
+            foto instalada 9 SKZ_SIN_PLACA=1 SKZ_APRENDER=1:0:5
+            foto mar-simple 75 SKZ_PLACA_LENTA=1 SKZ_NITIDEZ=0.2 SKZ_APRENDER=1:0:5
+            foto mar-avanzado 75 SKZ_PLACA_LENTA=1 SKZ_NITIDEZ=0.2 SKZ_AVANZADO=1 SKZ_APRENDER=1:0:5
+            foto de-fabrica 9
+            ls -l /tmp/fotos
+            echo "== con qué dibujó cada una"
+            python3 /tmp/resumen_fotos.py
+            echo "== informes de cierre de golpe (si no hay ninguno, mejor)"
+            ls -t "$HOME/Library/Logs/DiagnosticReports/" 2>/dev/null | head -6 || true
+          } 2>&1 | tee -a /tmp/prueba.txt
+      - name: Dejar el registro y las fotos en la rama mac-instalador
+        if: always()
+        run: |
+          V="$(head -n 1 VERSION | tr -d '\r\n ')"
+          mkdir -p /tmp/salida
+          cp /tmp/fotos/foto-mac-inst-*.png /tmp/fotos/foto-mac-inst-*.json /tmp/salida/ 2>/dev/null || true
+          if [ -f /tmp/prueba.txt ]; then cp /tmp/prueba.txt "/tmp/salida/prueba-instalado-$V.txt"; else echo "no se llegó a probar" > "/tmp/salida/prueba-instalado-$V.txt"; fi
+          git config user.name "BE SKILLZ (compilacion)"
+          git config user.email "261320818+Beskillz@users.noreply.github.com"
+          git fetch origin mac-instalador
+          git checkout -f -B mac-instalador FETCH_HEAD
+          cp /tmp/salida/* .
+          git add -- prueba-instalado-*.txt
+          if ls foto-mac-inst-* >/dev/null 2>&1; then git add -- foto-mac-inst-*; fi
+          git commit -m "Prueba del instalador de Mac, corrida ${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})"
+          git push origin mac-instalador

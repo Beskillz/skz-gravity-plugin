@@ -1,0 +1,219 @@
+# Compila SKZ GRAVITY para Mac en una Mac de GitHub y deja el instalador (.pkg) para bajar (la receta de SKZ BINARY).
+# Se corre a mano (pestaña Actions > «Instalador para Mac» > Run workflow) o subiendo una etiqueta que empiece con «mac-»
+# (git tag mac-0.4.0 && git push origin mac-0.4.0): así se lanza sin navegador. No publica nada: el .pkg queda como archivo
+# de esa corrida y en la rama «mac-instalador», junto con el registro de la compilación, el de las pruebas y las fotos de la
+# ventana (así se leen con git).
+# JUCE y clap-juce-extensions se bajan en las mismas versiones que usa SKZ COSMOS (acá no son submódulos).
+name: Instalador para Mac
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'mac-*'
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    # Siempre en una Mac Intel de GitHub (22/12/2026). Con «macos-latest» muchas veces no había una Mac nueva libre: GitHub cortaba
+    # a los 15 minutos sin haber compilado («not acquired by Runner») y mandaba un mail de error. El instalador sale igual: el
+    # programa es universal (arm64 + x86_64). El tope es más largo que en los otros plugins porque acá, después de compilar, corren
+    # la consola del motor y las fotos (sus pasos suman hasta 44 minutos si todos llegan a su tope).
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar
+        run: brew install ninja
+      - name: Traer JUCE y clap-juce-extensions
+        run: |
+          if [ ! -f libs/JUCE/CMakeLists.txt ]; then
+            mkdir -p libs/JUCE
+            git -C libs/JUCE init -q
+            git -C libs/JUCE remote add origin https://github.com/juce-framework/JUCE
+            git -C libs/JUCE fetch -q --depth 1 origin dabd5ad13cd869cba41046947fffc8e5ce5cd662
+            git -C libs/JUCE checkout -q FETCH_HEAD
+            git clone -q https://github.com/free-audio/clap-juce-extensions libs/clap-juce-extensions
+            git -C libs/clap-juce-extensions checkout -q 3837f4a6ed2ab0ba46aba69ae5b7041c7c64ce74
+            git -C libs/clap-juce-extensions submodule update --init --recursive
+          fi
+      # «-k 0»: si algo no compila sigue con lo demás, así todos los errores salen en una sola corrida.
+      - name: Compilar
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1 | tee /tmp/registro.txt
+          cmake --build build --config Release --target SKZGravity_VST3 SKZGravity_AU SKZGravity_CLAP SKZGravity_Standalone -- -k 0 2>&1 | tee -a /tmp/registro.txt
+      - name: Armar el instalador
+        run: bash instalador/armar_pkg.sh build 2>&1 | tee -a /tmp/registro.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKZ-GRAVITY-mac
+          path: instalador/out/*.pkg
+      # De acá para abajo son comprobaciones en esta Mac: si alguna falla, el instalador sale igual y el motivo queda en el registro.
+      - name: Mirar lo armado (las dos arquitecturas, el tipo de Audio Unit, el texto del permiso)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          A="build/SKZGravity_artefacts/Release"
+          {
+            echo "== arquitecturas (tienen que ser dos: x86_64 arm64)"
+            lipo -archs "$A/VST3/SKZ GRAVITY.vst3/Contents/MacOS/SKZ GRAVITY" || true
+            lipo -archs "$A/AU/SKZ GRAVITY.component/Contents/MacOS/SKZ GRAVITY" || true
+            lipo -archs "$A/CLAP/SKZ GRAVITY.clap/Contents/MacOS/SKZ GRAVITY" || true
+            lipo -archs "$A/Standalone/SKZ GRAVITY.app/Contents/MacOS/SKZ GRAVITY" || true
+            echo "== Audio Unit (type tiene que decir aufx)"
+            /usr/libexec/PlistBuddy -c "Print :AudioComponents" "$A/AU/SKZ GRAVITY.component/Contents/Info.plist" || true
+            echo "== la app"
+            /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$A/Standalone/SKZ GRAVITY.app/Contents/Info.plist" || true
+            /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$A/Standalone/SKZ GRAVITY.app/Contents/Info.plist" || true
+            /usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$A/Standalone/SKZ GRAVITY.app/Contents/Info.plist" || true
+            echo "== firma (sin cuenta de Apple: tiene que decir adhoc)"
+            codesign -dv "$A/VST3/SKZ GRAVITY.vst3" 2>&1 | head -6 || true
+            echo "== lo que lleva el instalador"
+            pkgutil --payload-files instalador/out/*.pkg | grep -E '(\.vst3|\.component|\.clap|\.app|\.txt|\.pdf)$' || true
+            sw_vers || true
+            uname -m
+          } 2>&1 | tee /tmp/pruebas.txt
+      - name: Probar el Audio Unit con el validador de Apple (auval)
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
+          cp -R "build/SKZGravity_artefacts/Release/AU/SKZ GRAVITY.component" "$HOME/Library/Audio/Plug-Ins/Components/"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 3
+          {
+            echo "== auval (el validador de Audio Units de Apple; es el que corre Logic antes de aceptar un plugin)"
+            auval -v aufx Skzg Bskz && echo "auval: PASA" || echo "auval: NO PASA"
+          } 2>&1 | tee -a /tmp/pruebas.txt
+      - name: Probar el VST3 y el Audio Unit con pluginval (los carga, les pasa audio y abre la ventana)
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          cd /tmp
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q -o pluginval.zip
+          P=/tmp/pluginval.app/Contents/MacOS/pluginval
+          A="$GITHUB_WORKSPACE/build/SKZGravity_artefacts/Release"
+          {
+            echo "== pluginval con el VST3"
+            "$P" --strictness-level 5 --validate-in-process --timeout-ms 180000 --validate "$A/VST3/SKZ GRAVITY.vst3" && echo "pluginval VST3: PASA" || echo "pluginval VST3: NO PASA"
+            echo "== pluginval con el Audio Unit"
+            "$P" --strictness-level 5 --validate-in-process --timeout-ms 180000 --validate "$HOME/Library/Audio/Plug-Ins/Components/SKZ GRAVITY.component" && echo "pluginval AU: PASA" || echo "pluginval AU: NO PASA"
+          } 2>&1 | tee -a /tmp/pruebas.txt
+          # Si el programa de prueba se cerró de golpe, la Mac deja un informe: de ahí sale quién fue (el plugin o el programa).
+          cat > /tmp/leer_ips.py <<'PY'
+          import json, sys
+          t = open(sys.argv[1], errors='replace').read()
+          cab, _, cuerpo = t.partition('\n')
+          d = json.loads(cuerpo)
+          im = d.get('usedImages', [])
+          print('motivo:', d.get('exception', {}), '|', d.get('termination', {}))
+          for h in d.get('threads', []):
+              if h.get('triggered'):
+                  for f in h.get('frames', [])[:30]:
+                      i = f.get('imageIndex', -1)
+                      print('  ', im[i].get('name', '?') if 0 <= i < len(im) else '?', '|', f.get('symbol', hex(f.get('imageOffset', 0))))
+          PY
+          sleep 8
+          {
+            echo "== informes de cierre de golpe (si no hay ninguno, mejor)"
+            ls -t "$HOME/Library/Logs/DiagnosticReports/" 2>/dev/null | head -6 || true
+            for f in $(ls -t "$HOME/Library/Logs/DiagnosticReports/"*.ips 2>/dev/null | head -2); do
+              echo "--- $f"
+              python3 /tmp/leer_ips.py "$f" || head -c 4000 "$f"
+            done
+          } 2>&1 | tee -a /tmp/pruebas.txt
+      # El motor, con la misma consola de Windows y un tema fabricado acá mismo (herramientas/prueba/tema_de_prueba.py). El tema
+      # no es música de verdad y varias pruebas dan «MAL» también en la PC: lo que vale es que la Mac dé LO MISMO que la PC
+      # (herramientas/prueba/tema_de_prueba.esperado.txt es lo que dio la PC; comparar_consola.py muestra las diferencias).
+      - name: Probar el motor (la misma consola de Windows)
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          python3 herramientas/prueba/tema_de_prueba.py /tmp/tema.wav
+          shasum -a 256 /tmp/tema.wav | tee -a /tmp/pruebas.txt
+          echo "(en la PC el tema da f7eb3778d7847150e3721418156cca0c2108dea2cb00bbfa9c8376e4a35eca8f)" | tee -a /tmp/pruebas.txt
+          cmake --build build --config Release --target SKZGravityPrueba 2>&1 | tee -a /tmp/registro.txt
+          X="build/SKZGravityPrueba_artefacts/Release/SKZGravityPrueba"
+          [ -f "$X" ] || X="build/SKZGravityPrueba_artefacts/Release/skzg-prueba"
+          "$X" /tmp/tema.wav /tmp/consola peak > /tmp/consola.txt 2>&1 || true
+          python3 herramientas/prueba/comparar_consola.py herramientas/prueba/tema_de_prueba.esperado.txt /tmp/consola.txt 2>&1 | tee -a /tmp/pruebas.txt
+          cp /tmp/consola.txt /tmp/consola-mac.txt
+      # La ventana dibujada en una Mac (el mar, las letras, las bolas): en la PC no hay con qué verla. La app saca la foto sola,
+      # muda y sin guardar nada (lo mismo que herramientas/probar.ps1). Con el .json viene con qué dibujó y cuánto tarda.
+      # SKZ_PLACA_LENTA=1: estas Mac no tienen placa de video de verdad; con eso el mar se dibuja igual, por procesador.
+      - name: Sacar fotos de la ventana
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          APP="$GITHUB_WORKSPACE/build/SKZGravity_artefacts/Release/Standalone/SKZ GRAVITY.app/Contents/MacOS/SKZ GRAVITY"
+          [ -f /tmp/tema.wav ] || python3 herramientas/prueba/tema_de_prueba.py /tmp/tema.wav
+          mkdir -p /tmp/fotos/datos
+          cat > /tmp/resumen_fotos.py <<'PY'
+          import json, glob
+          for f in sorted(glob.glob('/tmp/fotos/foto-mac-*.json')):
+              try:
+                  d = json.load(open(f, encoding='utf-8'))
+                  m = d.get('msPintar', {})
+                  g = (d.get('shape') or {}).get('gestos') or {}
+                  print(f.split('foto-mac-')[1], '| placa:', m.get('placa'), '| estado:', m.get('placaEstado'), '| ms:', m.get('placaMs'), '| cuadros:', m.get('placaCuadros'),
+                        '| nitidez:', m.get('nitidez'), '| letras propias:', m.get('letrasPropias'), '| gestos:', g.get('total'), 'mal', g.get('mal'))
+              except Exception as e:
+                  print(f, 'no se pudo leer:', e)
+          PY
+          foto() {
+            local n="$1" espera="$2"; shift 2
+            env SKZ_GRAVITY_CARPETA=/tmp/fotos/datos SKZ_MUDO=1 SKZ_FIX_CARPETA=/tmp/fotos/datos/fix SKZ_TEMA=/tmp/tema.wav SKZ_TAMANO=1180x758 SKZ_PLACA_LENTA=1 \
+              SKZ_CAPTURA="/tmp/fotos/foto-mac-$n.png" SKZ_VOLCAR="/tmp/fotos/foto-mac-$n.json" SKZ_ESPERA="$espera" "$@" "$APP" >"/tmp/fotos/$n.log" 2>&1 &
+            local p=$! k=0
+            while kill -0 $p 2>/dev/null && [ $k -lt 60 ]; do sleep 1; k=$((k + 1)); done
+            if kill -0 $p 2>/dev/null; then echo "$n: no se cerró sola"; kill -9 $p || true; fi
+            wait $p && echo "$n: cerró bien en $k s" || echo "$n: salió con código $?"
+            tail -3 "/tmp/fotos/$n.log" || true
+          }
+          {
+            echo "== fotos de la ventana"
+            foto simple 11 SKZ_APRENDER=1:0:5
+            foto avanzado 11 SKZ_AVANZADO=1 SKZ_APRENDER=1:0:5
+            foto mas-ingles 9 SKZ_AVANZADO=1 SKZ_MAS=1 SKZ_IDIOMA=en
+            foto sin-placa 9 SKZ_AVANZADO=1 SKZ_SIN_PLACA=1 SKZ_APRENDER=1:0:5
+            foto gestos 14 SKZ_APRENDER=1:0:6 SKZ_GESTOS=1
+            foto modos 11 SKZ_AVANZADO=1 SKZ_MAS=1 SKZ_PARTES=1 SKZ_LIVIANO=1 SKZ_APRENDER=1:1:5
+            ls -l /tmp/fotos
+            echo "== con qué dibujó cada una"
+            python3 /tmp/resumen_fotos.py
+          } 2>&1 | tee -a /tmp/pruebas.txt
+      # El instalador y los registros quedan además en la rama «mac-instalador» de este mismo repositorio: así se traen con git,
+      # sin navegador. Corre siempre: si la compilación falló, deja el registro con los errores.
+      - name: Dejar el instalador y los registros en la rama mac-instalador
+        if: always()
+        run: |
+          V="$(head -n 1 VERSION | tr -d '\r\n ')"
+          mkdir -p /tmp/salida
+          cp instalador/out/*.pkg /tmp/salida/ 2>/dev/null || true
+          cp /tmp/fotos/foto-mac-*.png /tmp/fotos/foto-mac-*.json /tmp/salida/ 2>/dev/null || true
+          if [ -f /tmp/registro.txt ]; then cp /tmp/registro.txt "/tmp/salida/registro-mac-$V.txt"; else echo "no se llegó a compilar" > "/tmp/salida/registro-mac-$V.txt"; fi
+          if [ -f /tmp/pruebas.txt ]; then cp /tmp/pruebas.txt "/tmp/salida/pruebas-mac-$V.txt"; fi
+          if [ -f /tmp/consola-mac.txt ]; then cp /tmp/consola-mac.txt "/tmp/salida/consola-mac-$V.txt"; fi
+          git config user.name "BE SKILLZ (compilacion)"
+          git config user.email "261320818+Beskillz@users.noreply.github.com"
+          git fetch origin mac-instalador || true
+          if git rev-parse --verify origin/mac-instalador >/dev/null 2>&1; then
+            git checkout -f -B mac-instalador origin/mac-instalador
+          else
+            git checkout --orphan mac-instalador
+            git rm -rf --cached . >/dev/null
+          fi
+          cp /tmp/salida/* .
+          git add -- registro-mac-*.txt
+          if ls pruebas-mac-*.txt >/dev/null 2>&1; then git add -- pruebas-mac-*.txt; fi
+          if ls consola-mac-*.txt >/dev/null 2>&1; then git add -- consola-mac-*.txt; fi
+          if ls ./*.pkg >/dev/null 2>&1; then git add -- *.pkg; fi
+          if ls foto-mac-* >/dev/null 2>&1; then git add -- foto-mac-*; fi
+          git commit -m "Instalador para Mac de la corrida ${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})"
+          git push origin mac-instalador

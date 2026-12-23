@@ -1,0 +1,158 @@
+SKZ GRAVITY 0.5.0 · pruebas · tema.wav · 44100 Hz · drop de 0.0 a 24.0 s (de 24.0) · objetivo peak
+
+1. Recién puesto (sin aprender)
+  ok  sale idéntico a lo que entra: diferencia 0 (bit a bit)
+  ok  latencia avisada al DAW: 0 muestras
+
+2. Aprender el tramo
+  ok  aprendió con 25.4 s de audio (11.0 s de reloj); muestras perdidas en la cola: 0
+
+3. Respuesta en frecuencia de SHAPE (un impulso por el plugin)
+  ok  40 % · 1/2 oct: pide hasta 2.4 dB · medido contra pedido: peor 0.70 dB, medio 0.10 dB · motor contra la cuenta: 0.001 dB · el golpe se corre 0 muestras
+  MAL 100 % · 1/2 oct: pide hasta 6.0 dB · medido contra pedido: peor 1.68 dB, medio 0.25 dB · motor contra la cuenta: 0.002 dB · el golpe se corre 0 muestras
+  MAL 100 % · 1/6 oct (lo más fino): pide hasta 6.0 dB · medido contra pedido: peor 1.68 dB, medio 0.28 dB · motor contra la cuenta: 0.001 dB · el golpe se corre 0 muestras
+  MAL 100 % · 1 oct: pide hasta 6.0 dB · medido contra pedido: peor 1.68 dB, medio 0.24 dB · motor contra la cuenta: 0.002 dB · el golpe se corre 0 muestras
+  MAL 100 % · centro y costados: pide hasta 6.0 dB · medido contra pedido: peor 1.67 dB, medio 0.22 dB · motor contra la cuenta: 0.002 dB · el golpe se corre 0 muestras
+  MAL 100 % · hasta 12 dB · 1/6 oct · centro y costados: pide hasta 12.0 dB · medido contra pedido: peor 3.18 dB, medio 0.43 dB · motor contra la cuenta: 0.001 dB · el golpe se corre 0 muestras
+
+4. SIN / apagado / perilla en 0 = no tener el plugin
+  ok  con SHAPE al 100 % sí cambia: diferencia -2.4 dBFS
+  ok  escuchando SIN desde el arranque: 0 (bit a bit)
+  ok  de CON a SIN a los 5 s: desde 0,25 s después, 0 (bit a bit)
+  ok  apagado desde el DAW (bypass): 0 (bit a bit)
+  ok  perilla de SHAPE en 0: 0 (bit a bit)
+  ok  SOLO EL CAMBIO es «con» menos «sin»: diferencia -400.0 dBFS
+
+5. Sin clics (dos notas graves puras; un clic dispara la segunda diferencia)
+  ok  perilla de 0 a 100 %: 1.00 veces lo de las notas quietas
+  ok  perilla de 100 a 30 %: 0.99 veces lo de las notas quietas
+  ok  de CON a SIN: 1.02 veces lo de las notas quietas
+  ok  de SIN a CON: 1.00 veces lo de las notas quietas
+  ok  a SOLO EL CAMBIO: 1.74 veces lo de las notas quietas
+  MAL de vuelta a CON: 3.84 veces lo de las notas quietas
+  ok  de A a B: 1.01 veces lo de las notas quietas
+  ok  tope de 6 a 12 dB y 1/6 de octava: 0.95 veces lo de las notas quietas
+  ok  perilla a 0: 1.00 veces lo de las notas quietas
+
+6. AUTO GAIN (los LUFS de verdad los mide aparte ffmpeg sobre los WAV)
+  ok  shape-040: AUTO GAIN 2.18 dB · volumen (K) de la salida contra la entrada: 0.001 dB (sin AUTO GAIN se iba -2.18 dB) · pico -0.95 dBFS
+  ok  shape-100: AUTO GAIN 5.27 dB · volumen (K) de la salida contra la entrada: 0.007 dB (sin AUTO GAIN se iba -5.26 dB) · pico -0.11 dBFS
+  ok  shape-100-ms: AUTO GAIN 5.30 dB · volumen (K) de la salida contra la entrada: 0.007 dB (sin AUTO GAIN se iba -5.30 dB) · pico -0.09 dBFS
+  ok  shape-100-ms-12: AUTO GAIN 5.74 dB · volumen (K) de la salida contra la entrada: -0.002 dB (sin AUTO GAIN se iba -5.74 dB) · pico 1.81 dBFS
+
+7. Exportar = escuchar (mismo resultado con otros tamaños de bloque)
+  ok  bloques de 64 contra 512: 0 (bit a bit)
+  ok  bloques de 1024 contra 512: 0 (bit a bit)
+  ok  bloques de 4096 contra 512: 0 (bit a bit)
+  ok  bloques al azar de 1 a 2047 (como FL Studio) contra 512: 0 (bit a bit)
+
+8. Guardar el proyecto y abrirlo: suena igual
+  ok  otro plugin con el proyecto guardado (12298 bytes): 0 (bit a bit)
+  ok  el objetivo viaja en el proyecto: Techno peak time / driving
+
+9. Drop y break (el break está fabricado: el mismo tema sin graves y 3 dB más bajo)
+  ok  aprendió el drop (25.2 s) y el break (37.7 s), con sus huellas
+  ok  reconoce el cambio en 2.42 s como mucho; después de reconocerlo, tiempo en la parte equivocada: 0.00 s
+  ok  la misma mezcla con bloques de 1024 en vez de 256: 0 (bit a bit)
+
+10. Armónicos
+  ok  frecuencias falsas (nota pura, 18 casos): la más fuerte queda -98.5 dB debajo del armónico más fuerte
+  MAL sin bombo (hueco de 14 dB en 80 Hz): agrega en BOMBO +3.0 dB  VOZ +1.7 dB  PRESENCIA +3.0 dB · volumen (K) contra la entrada: 0.506 dB · latencia 0
+  ok  apagado (sin nada arriba de 3,5 kHz): agrega en VOZ +1.7 dB  PRESENCIA +3.0 dB  PLATOS +3.0 dB · volumen (K) contra la entrada: 0.038 dB · latencia 0
+  MAL sin cuerpo (hueco de 14 dB en 380 Hz): agrega en VOZ +1.5 dB  PRESENCIA +3.0 dB · volumen (K) contra la entrada: 0.305 dB · latencia 0
+
+11. Gasto del hilo del audio (porcentaje de un núcleo; menos es mejor)
+  ok  sin aprender (solo mide, como la 0.1.0): bloques de 64: 0.01 %   bloques de 512: 0.00 %  
+  ok  SHAPE: bloques de 64: 1.85 %   bloques de 512: 1.85 %  
+  ok  SHAPE con centro y costados: bloques de 64: 1.83 %   bloques de 512: 1.86 %  
+  ok  SHAPE escuchando SIN (queda listo para comparar): bloques de 64: 1.81 %   bloques de 512: 1.75 %  
+  ok  SHAPE + armónicos: bloques de 64: 3.72 %   bloques de 512: 3.76 %  
+
+12. BOOST por zona (un impulso por el plugin, puesto sobre lo aprendido: lo que mide es lo que el plugin hace de verdad)
+  ok  SUB +3 dB (con la perilla al 40 %): la zona sube +3.00 dB · la vecina que más se mueve: BOMBO +0.12 dB
+  ok  BOMBO +3 dB (con la perilla al 40 %): la zona sube +3.00 dB · la vecina que más se mueve: BAJO +0.33 dB
+  ok  BAJO +3 dB (con la perilla al 40 %): la zona sube +3.00 dB · la vecina que más se mueve: CUERPO +0.24 dB
+  ok  CUERPO +3 dB (con la perilla al 40 %): la zona sube +3.00 dB · la vecina que más se mueve: VOZ +0.20 dB
+  ok  VOZ +3 dB (con la perilla al 40 %): la zona sube +3.00 dB · la vecina que más se mueve: PRESENCIA +0.09 dB
+  ok  PRESENCIA +3 dB (con la perilla al 40 %): la zona sube +3.00 dB · la vecina que más se mueve: VOZ +0.01 dB
+  ok  PLATOS +3 dB (con la perilla al 40 %): la zona sube +3.00 dB · la vecina que más se mueve: PRESENCIA +0.58 dB
+  ok  VOZ −4 dB: la zona baja -4.00 dB
+  ok  SUB y BOMBO +6 dB a la vez: suben +6.00 y +6.00 dB · en el límite (60 Hz) lo que agrega va de +5.0 a +6.9 dB
+  ok  PRESENCIA +4 dB · inteligente: sube +4.00 dB, adentro pide de +1.3 a +9.3 dB (más donde más falta) · parejo: sube +4.00 dB, adentro pide de +4.3 a +4.3 dB
+  ok  las columnas sin boost (perilla al 40 %): SUB +2.6  BOMBO +0.9  BAJO +4.9  CUERPO +3.2  VOZ -3.9  PRESENCIA -9.9  PLATOS +1.1  
+  ok  REF en las siete: SUB +0.07  BOMBO +0.07  BAJO +0.08  CUERPO +0.08  VOZ +0.09  PRESENCIA +0.07  PLATOS +0.08  · la peor queda a 0.09 dB de la referencia
+  ok  … lo que puso solo en cada una: SUB -2.9  BOMBO -1.1  BAJO -5.1  CUERPO -3.5  VOZ +3.7  PRESENCIA +9.7  PLATOS -1.4  
+  ok  REF solo en PRESENCIA (estaba en -9.9): queda en -0.11 dB
+  ok  REF en PRESENCIA con +1,5 dB a mano encima: queda en +1.43 dB
+  ok  REF en las siete con la perilla al 100 %, hasta 12 dB y centro y costados: la peor queda a 0.02 dB
+  ok  bombo en FA · SUB +3 y BOMBO +4: suben +3.00 y +4.00 dB · el pico cae en 43.7 Hz (+8.4 dB) y en 87.3 Hz (+8.4 dB) · media octava más arriba agrega +0.0 dB
+  ok  bajo en SOL, el SUB sigue al bajo · SUB +3 y BAJO +3: suben +3.00 y +3.00 dB · picos en 49.0 y 196.1 Hz
+  ok  el SUB tiene las doce notas una vez cada una; LA y LA# no caen adentro del BOMBO (60 a 110 Hz): ahí el boost queda parejo
+  ok  la nota que más suena en el BOMBO de este tema: ninguna sobresale
+  ok  sin aprender · solo REF: 0 (bit a bit) · VOZ +3 dB a mano: en 1,2 kHz +3.10 dB y en 150 Hz +0.00 dB
+  ok  perilla en 0 con BOMBO +5: cambia (-4.5 dBFS) · con el boost de vuelta en 0: 0 (bit a bit)
+  ok  el boost, el REF y las notas viajan en el proyecto: iguales · suena 0 (bit a bit)
+  ok  VOZ +4 dB con AUTO GAIN: el volumen (K) queda a 0.007 dB de la entrada (sin AUTO GAIN se iba -2.07 dB)
+  ok  sin clics · SUB de 0 a +6 dB: 1.00 veces lo de las notas quietas
+  ok  sin clics · SUB de +6 a −6 dB: 1.15 veces lo de las notas quietas
+  ok  sin clics · REF en BAJO: 1.16 veces lo de las notas quietas
+  ok  sin clics · afinar el bombo en LA: 0.29 veces lo de las notas quietas
+  ok  sin clics · seteo BOMBO ADELANTE: 0.53 veces lo de las notas quietas
+  ok  sin clics · de BOMBO ADELANTE a BAJO ADELANTE: 1.34 veces lo de las notas quietas
+  ok  sin clics · todo a 0: 1.33 veces lo de las notas quietas
+  ok  rehacer la cuenta: sin boost 0.51 ms · con una zona 1.56 ms · REF en las siete, afinado y centro y costados 3.09 ms (un cuadro son 33)
+
+13. Seteos de graves (el bombo de este tema suena en DO#; el bajo se pone en SOL)
+  MAL BOMBO ADELANTE: SUB +0.0 · BOMBO +0.0 · BAJO -6.0 dB (columnas: +4.5 +2.7 +0.7) · el SUB sube en 58.3 Hz (la del bombo, +0.0 dB) y el BAJO se corre en 130.9 Hz (la del bajo, -8.1 dB) · anunciado contra medido: 0.01 dB
+  ok  BAJO ADELANTE: SUB +0.0 · BOMBO -3.1 · BAJO +0.0 dB (columnas: +3.9 -1.0 +6.1) · el SUB sube en 49.0 Hz (la del bajo, +0.4 dB) y el BOMBO se corre en 69.3 Hz (la del bombo, -5.7 dB) · anunciado contra medido: 0.01 dB
+  MAL CADA UNO EN SU NOTA: SUB -5.1 · BOMBO -3.4 · BAJO -7.4 dB (columnas: +0.2 +0.2 +0.2) · las tres quedan a 0.23 dB de la referencia · en el SUB mueve -5.9 dB en 34,6 Hz y -5.9 dB en 49 Hz · anunciado contra medido: 0.01 dB
+  MAL el seteo sigue a la perilla · perilla al 40 %: BOMBO de +0.9 a +2.71 (espera +1.5) · perilla al 100 %: BOMBO de -1.4 a +1.50 (espera +1.5)
+  ok  BOMBO ADELANTE con +1 dB arrastrado en el BOMBO: se mueve +1.00 dB (el seteo pone +0.00, más el 1 de encima)
+  ok  quién lleva el SUB en este tema (DO# 34,6 Hz contra SOL 49 Hz): el bajo (-25.8 dB contra el objetivo; a lo crudo -27.5 dB) · con DO y DO# (2 Hz de distancia) o con la misma nota: no se distingue
+  ok  sin aprender · BOMBO ADELANTE con dB fijos: SUB +2 · BOMBO +2,5 · BAJO −1; en 34,6 Hz +5.8 dB, en 69,3 Hz +4.8 dB y en 196 Hz -5.6 dB
+  ok  el seteo viaja en el proyecto: igual · suena 0 (bit a bit)
+
+14. Casos para el DAW de prueba (herramientas\daw)
+  ok  caso «shape-40»: SHAPE al 40 % (como viene) (12299 bytes)
+  ok  caso «todo»: SHAPE al 70 %, centro y costados, armónicos y BAJO ADELANTE con +1,5 en VOZ (12298 bytes)
+
+15. FIX: la foto pesada se achica para el buzón (la guardada en la PC queda igual)
+  ok  foto de 4697 KB (1600 × 1000, antes no viajaba): viaja 365 KB en PNG, de 506 × 316 · la guardada sigue igual
+  ok  foto de 5 KB (1180 × 700): viaja tal cual
+
+16. El objetivo en uso queda a mano para SKZ COSMOS (objetivo-en-uso.json)
+  ok  crear el plugin (como cuando el DAW busca plugins) no escribe nada
+  ok  al abrir el proyecto queda «Techno peak time / driving» (la curva a 0.000 dB), con las frecuencias de las 125 bandas y las 7 zonas: C:\dev\skzg-pruebas\mac-esperado\consola\ajustes\objetivo-en-uso.json
+
+17. La referencia propia de cada zona (los platos de un tema, los graves de un stem)
+  ok  sin referencias propias, el objetivo que se usa es el elegido, tal cual
+  ok  un tema entero (7 dB más fuerte, platos 4 dB arriba) como referencia de PLATOS: la zona sube 4.00 dB (pedido 4,00), la curva adentro a 0.000 dB; las otras seis zonas se mueven 0.000 y la curva debajo de 5,2 kHz 0.000 dB
+  ok  un stem de platos (lo reconoce solo: sus zonas difieren 156.157 dB contra el objetivo): adentro de PLATOS la curva es la del stem a 0.000 dB; la energía de la zona cambia -0.00 dB y la de la columna 0.0000 (queda la del objetivo); el reparto centro/costados cambia 0.000 dB
+  ok  un stem de graves para SUB + BOMBO + BAJO juntos: contra el bombo, el SUB queda 5.00 dB (el stem: +5,00) y el BAJO -3.00 (el stem: −3,00); la energía de los tres juntos cambia 0.000 dB en las columnas y -0.00 en la curva; las otras zonas, 0.000
+  ok  pedirle el volumen a un stem (no tiene sentido) nunca corre el objetivo más de 5.0 dB (tope 18); el cambio vale para las tres zonas puestas juntas y se puede volver
+  MAL SHAPE la sigue: con REF en PLATOS la columna queda a 0.30 dB de la referencia; al cambiarla por una con los platos 4 dB más arriba, queda a -0.00 de la nueva: el ecualizador sube la zona 5.38 dB más (1.04 la perilla y 4.35 el REF; la alineación de la mezcla se corre -1.69 dB por los platos más altos); de SUB a VOZ se mueve 0.00 dB
+  ok  el proyecto guarda las referencias propias (21 KB con dos): al abrirlo el objetivo es el mismo (diferencia 0.000000 dB) y las zonas miran a lo mismo; un proyecto sin referencias las saca
+  ok  medidos de verdad: el tema entero no es un stem (sus zonas difieren 19.8 dB contra el objetivo; el corte está en 24) y el stem de platos fabricado sí (182.701 dB)
+  ok  la referencia medida queda guardada (referencias) y vuelve igual (0.000000 dB); puesta en PLATOS, la energía de la zona cambia -0.00 dB y la curva se aparta del objetivo 10.0 dB como mucho (tope 12)
+
+18. El tono: la referencia se pasa al tono del tema
+  ok  correr las notas 3 semitonos: la de 55 Hz pasa a 65 (asoma 12.7 dB; donde estaba queda a 0.05 del piso); la energía de los graves cambia 0.08 dB; de 6 kHz para arriba no se toca (0.0000); con 0 semitonos queda idéntica; ida y vuelta, a 0.21 dB
+  ok  la nota de los graves: en la fabricada encuentra LA (banda 22, 55.0202 Hz; claridad 8.1 dB); corrida de −6 a +6 la sigue 13 de 13 veces; una curva de muestra o un piso liso no tienen nota
+  ok  el camino entre dos tonos: el más corto (DO → MI sube 4; DO → SOL baja 5, o sube 7 si así la nota queda al lado de la del tema); siempre llega y nunca corre más de 7 semitonos
+  ok  el tema medido en 13 tonos (de 6 semitonos abajo a 6 arriba): le encuentra LA y lo sigue 13 de 13 veces (RE# MI FA FA# SOL SOL# LA LA# SI DO DO# RE RE#); la claridad más baja, 1.1 dB
+  ok  la referencia en otro tono contra la misma en el tono del tema, en los graves (dB de diferencia, sin pasar → pasada): -5: 8.70 → 2.99; -4: 7.38 → 2.20; -2: 3.91 → 0.73; +3: 5.06 → 1.06; +4: 6.62 → 1.71; +5: 8.33 → 1.58. En promedio 6.67 → 1.71 dB; las columnas de SUB, BOMBO y BAJO, de 6.62 a 1.34 dB
+  ok  una referencia medida con una versión anterior (sin las notas enteras): su tono no se adivina y queda tal cual; cuando el usuario dice el tono se pasa, desde la curva alisada: 6.62 → 1.70 dB
+  ok  el archivo de la referencia guarda las notas enteras y el tono (11 KB; vuelve a 0.0000 dB); una curva de muestra no los lleva
+  ok  un estilo hecho con el tema y el mismo 5 semitonos arriba queda en LA: sus graves se apartan 0.81 dB de los del tema solo (promediando sin juntar los tonos, 4.17)
+  ok  sin aprender no sabe el tono del tema y no pasa nada; al aprender le encuentra LA y baja la referencia 4 semitonos (DO# → LA): el objetivo queda a 1.71 dB del que ya estaba en ese tono (sin pasar, 6.62)
+  ok  lo que SHAPE le pide a los graves del tema (RMS y máximo, dB): con la referencia tal cual 1.46 y 2.4; pasada a su tono 0.56 y 1.0; con la referencia que ya estaba en su tono 0.03 y 0.0
+  ok  el tono se puede poner a mano: el del tema (corre 2), la nota del bajo si está puesta (corre 3) y el de la referencia (corre 5); al soltarlos vuelve a lo que encontró solo (4)
+  ok  la referencia propia de una zona también se pasa (SUB, BOMBO y BAJO: 4 semitonos; PLATOS: nada): la columna del SUB queda 10.62 dB y la del BOMBO -3.53 contra sin pasar
+  ok  el proyecto guarda el tono elegido y vuelve con el mismo objetivo (diferencia 0.000000 dB; 16 KB); uno guardado con una versión anterior abre sin pasar nada de tono: suena como sonaba (0.000000 dB)
+
+19. La biblioteca de referencias
+  ok  el tempo de 13 temas fabricados (90 100 118 122 124 126 128 130 133 140 150 174 127,5): 90 100 118 122 124 126 128 130 133 140 150 174 127.5 · el peor se aparta 0.00 BPM; un ruido sin pulso queda sin tempo (0.0); al tema de la prueba le encuentra 122.5 BPM
+  ok  cargar tres archivos en dos tandas deja dos referencias (el que no es audio se avisa: Biblio no es audio.wav): Biblio techno 128 · Techno · 128 BPM · tono 0 · 24 s
+  ok  el género, el BPM y el tono se corrigen a mano y quedan guardados (medir el mismo tema otra vez no los pisa) y se puede volver a los que encontró solo; una referencia de la biblioteca se usa para todo el tema o para una zona, y si se le corrige el tono estando puesta, el plugin se entera; borrarla saca solo su archivo de la biblioteca (el tema del usuario no se toca)
+
+12 cosas MAL
